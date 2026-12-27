@@ -11,6 +11,8 @@ import type {
   Loan,
   LoanPayment,
 } from "@/lib/types";
+import { isOwnMove } from "@/lib/flows";
+import { buildSpaceData, type SpaceData } from "@/lib/space-data";
 
 export async function getAccounts(): Promise<Account[]> {
   const supabase = createClient();
@@ -37,28 +39,77 @@ export type DailyFlow = { income: number; expense: number };
 /**
  * Income and spending per day (yyyy-MM-dd) across the whole history, for the
  * dashboard chart. Transfers between own accounts (card payments, top-ups)
- * are neither. Pages through every row: Supabase caps a select at 1,000.
+ * are neither. In MYR. Pages through every row: Supabase caps a select at 1,000.
  */
 export async function getDailyFlows(): Promise<Record<string, DailyFlow>> {
   const supabase = createClient();
   const out: Record<string, DailyFlow> = {};
   const PAGE = 1000;
   for (let from = 0; ; from += PAGE) {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("transactions")
-      .select("txn_date, amount, category")
+      .select("txn_date, amount, category, description, accounts(type, fx_rate)")
       .order("id")
       .range(from, from + PAGE - 1);
-    for (const t of data ?? []) {
-      if (t.category === "Transfer") continue;
+    if (error) throw error; // half a history would show wrong totals
+    for (const t of data) {
+      const a = t.accounts as unknown as { type: string; fx_rate: number } | null;
+      if (isOwnMove(t, a?.type)) continue;
       const d = (out[t.txn_date] ??= { income: 0, expense: 0 });
-      const amt = Number(t.amount);
+      const amt = Number(t.amount) * Number(a?.fx_rate ?? 1);
       if (amt >= 0) d.income += amt;
       else d.expense += -amt;
     }
-    if (!data || data.length < PAGE) break;
+    if (data.length < PAGE) break;
   }
   return out;
+}
+
+/** Everything the 3D dashboard draws. Throws rather than show partial money. */
+export async function getSpaceData(): Promise<SpaceData> {
+  const supabase = createClient();
+  const PAGE = 1000;
+  const txns = async () => {
+    const page = (from: number, count = false) =>
+      supabase
+        .from("transactions")
+        .select(
+          "txn_date, amount, description, category, cardholder, account_id, source",
+          count ? { count: "exact" } : undefined
+        )
+        .order("id")
+        .range(from, from + PAGE - 1);
+    const first = await page(0, true);
+    if (first.error) throw first.error;
+    if (first.count === null) throw new Error("Transactions could not be counted.");
+    const total = first.count;
+    const rest = await Promise.all(
+      Array.from({ length: Math.max(0, Math.ceil(total / PAGE) - 1) }, (_, i) =>
+        page((i + 1) * PAGE)
+      )
+    );
+    const rows: any[] = [...(first.data ?? [])];
+    for (const r of rest) {
+      if (r.error) throw r.error;
+      rows.push(...(r.data ?? []));
+    }
+    if (rows.length < total) throw new Error("Transactions came back incomplete.");
+    return rows;
+  };
+  const [rows, accounts, loans, claims] = await Promise.all([
+    txns(),
+    supabase.from("accounts").select("id, name, type, balance, currency, fx_rate"),
+    supabase
+      .from("loans")
+      .select("name, principal, direction, status, installment, interest_rate, loan_payments(amount, paid_date)"),
+    supabase.from("claims").select("title, amount, status, claim_date"),
+  ]);
+  for (const r of [accounts, loans, claims]) if (r.error) throw r.error;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur" }).format(new Date());
+  return buildSpaceData(
+    { rows, accounts: accounts.data!, loans: loans.data!, claims: claims.data! },
+    today
+  );
 }
 
 export async function getCommitments(): Promise<Commitment[]> {

@@ -360,7 +360,7 @@ export function validateAndCategorize(rows: (RawTxn & { cardholder?: string | nu
       invalid.push({ index, reason: `unparseable amount "${r?.amount}"`, raw: r });
       return;
     }
-    const category = (r?.category && String(r.category).trim()) || guessCategory(description);
+    const category = (r?.category && String(r.category).trim()) || guessCategory(description, amount);
     const ref = r?.ref ? String(r.ref).trim() || null : null;
     const txn: ValidTxn = {
       date,

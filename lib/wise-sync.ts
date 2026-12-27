@@ -73,7 +73,7 @@ export async function runWiseSync(
           account_id: account!.id,
           txn_date: t.date,
           description: t.description,
-          category: guessCategory(t.description),
+          category: guessCategory(t.description, Number(t.amount)),
           amount: t.amount,
           source: "wise",
           external_ref: t.ref,

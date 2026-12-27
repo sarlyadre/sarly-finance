@@ -8,9 +8,12 @@
     "start": "next start",
     "lint": "next lint",
     "ingest": "tsx scripts/ingest-statement.mts",
-    "postinstall": "node scripts/copy-pdf-worker.mjs"
+    "postinstall": "node scripts/copy-pdf-worker.mjs",
+    "test": "tsx --test tests/*.test.mts"
   },
   "dependencies": {
+    "@fontsource/chakra-petch": "^6.0.1",
+    "@fontsource/share-tech-mono": "^6.0.0",
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.45.4",
     "clsx": "^2.1.1",
@@ -21,7 +24,8 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "recharts": "^2.13.0",
-    "tailwind-merge": "^2.5.4"
+    "tailwind-merge": "^2.5.4",
+    "three": "^0.170.0"
   },
   "devDependencies": {
     "@types/node": "^20",

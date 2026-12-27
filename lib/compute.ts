@@ -16,6 +16,7 @@ import type {
   Loan,
   LoanPayment,
 } from "@/lib/types";
+import { isOwnMove } from "@/lib/flows";
 
 /** An account's balance expressed in MYR (native balance × fx rate). */
 export function accountMYR(a: Account): number {
@@ -26,17 +27,21 @@ export function totalBalance(accounts: Account[]): number {
   return accounts.reduce((s, a) => s + accountMYR(a), 0);
 }
 
-/** Inter-account movements (card payments etc.) aren't income or spending. */
-const isTransfer = (t: Transaction) => t.category === "Transfer";
-
-export function spendingByCategory(txns: Transaction[], ref = new Date()) {
+/** Spending per category in one month, in MYR. */
+export function spendingByCategory(
+  txns: Transaction[],
+  ref = new Date(),
+  accounts: Account[] = []
+) {
+  const acc = new Map(accounts.map((a) => [a.id, a]));
   const map = new Map<string, number>();
   let total = 0;
   for (const t of txns) {
-    if (t.amount >= 0 || isTransfer(t)) continue;
+    const a = t.account_id ? acc.get(t.account_id) : undefined;
+    if (t.amount >= 0 || isOwnMove(t, a?.type)) continue;
     const d = parseISO(t.txn_date);
     if (!isSameMonth(d, ref)) continue;
-    const amt = Math.abs(Number(t.amount));
+    const amt = Math.abs(Number(t.amount)) * Number(a?.fx_rate ?? 1);
     const cat = t.category || "Other";
     map.set(cat, (map.get(cat) ?? 0) + amt);
     total += amt;

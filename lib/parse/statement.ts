@@ -1,6 +1,7 @@
 import { parse as parseDateFns, isValid, format } from "date-fns";
 import type { Transaction } from "@/lib/types";
 import { REVIEW_CATEGORY, FOOD_DEFAULT, TRANSFER_CATEGORY } from "@/lib/constants";
+import { isIncomingPay } from "@/lib/flows";
 
 export type ParsedTxn = {
   id: string;
@@ -358,7 +359,7 @@ export function fromCSV(rows: string[][], map: ColumnMap): ParsedTxn[] {
       date,
       description: desc || "(no description)",
       amount,
-      category: guessCategory(desc),
+      category: guessCategory(desc, amount),
       include: true,
       duplicate: false,
       raw: cells.join(" | "),
@@ -474,7 +475,7 @@ export function fromText(text: string): ParsedTxn[] {
       date: cur.date,
       description: desc,
       amount: cur.amount,
-      category: guessCategory(desc),
+      category: guessCategory(desc, cur.amount),
       include: true,
       duplicate: false,
       card: cur.card,
@@ -588,8 +589,10 @@ const CATEGORY_RULES: [RegExp, string][] = [
   [/stashaway|wahed|versa|kenanga|asnb|asb\b|unit\s*trust|invest|maybank\s*trade|rakuten|luno|binance|etf|share/i, "Investments"],
 ];
 
-export function guessCategory(desc: string): string {
+export function guessCategory(desc: string, amount?: number): string {
   const s = desc || "";
+  // Salary, fees and claims arrive worded like transfers; the sign tells them apart.
+  if (amount !== undefined && isIncomingPay(s, amount)) return "Income";
   for (const [re, cat] of CATEGORY_RULES) if (re.test(s)) return cat;
   return REVIEW_CATEGORY; // ambiguous — parked for you to confirm
 }

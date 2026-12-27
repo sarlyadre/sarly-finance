@@ -50,7 +50,7 @@ export default async function DashboardPage() {
     { income: 0, expense: 0, net: 0 }
   );
   flows.net = flows.income - flows.expense;
-  const cats = spendingByCategory(txns);
+  const cats = spendingByCategory(txns, new Date(), accounts);
   const upcoming = upcomingCommitments(commitments).slice(0, 5);
   const claimSum = claimTotals(claims);
   const savingsRate =

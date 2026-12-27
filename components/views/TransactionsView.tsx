@@ -193,12 +193,14 @@ export function TransactionsView({
     setSel(new Set());
   }
 
+  const fx = new Map(accounts.map((a) => [a.id, Number(a.fx_rate ?? 1)]));
+  const myr = (t: Transaction) => Number(t.amount) * (fx.get(t.account_id ?? "") ?? 1);
   const income = filtered
     .filter((t) => t.amount >= 0 && effCat(t) !== "Transfer")
-    .reduce((s, t) => s + Number(t.amount), 0);
+    .reduce((s, t) => s + myr(t), 0);
   const expense = filtered
     .filter((t) => t.amount < 0 && effCat(t) !== "Transfer")
-    .reduce((s, t) => s + Math.abs(Number(t.amount)), 0);
+    .reduce((s, t) => s + Math.abs(myr(t)), 0);
 
   function startAdd() {
     setDraft({

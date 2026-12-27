@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import type { Profile } from "@/lib/types";
 import {
   LayoutGrid,
+  Orbit,
   Landmark,
   ArrowLeftRight,
   CalendarClock,
@@ -23,7 +24,8 @@ import {
 } from "lucide-react";
 
 const NAV = [
-  { href: "/", label: "Dashboard", icon: LayoutGrid },
+  { href: "/", label: "3D dashboard", icon: Orbit },
+  { href: "/simple", label: "Simple view", icon: LayoutGrid },
   { href: "/accounts", label: "Accounts", icon: Landmark },
   { href: "/transactions", label: "Transactions", icon: ArrowLeftRight },
   { href: "/statements", label: "Import statements", icon: FileUp },
