@@ -40,7 +40,7 @@ export function Modal({
         className="absolute inset-0 bg-ink/30 backdrop-blur-sm"
         onClick={onClose}
       />
-      <div className="relative z-10 max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-card p-6 shadow-pop animate-fade-in sm:max-w-lg sm:rounded-3xl">
+      <div className="relative z-10 max-h-[min(92vh,calc(100vh-env(safe-area-inset-top)-1rem))] w-full overflow-y-auto rounded-t-3xl bg-card p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-pop animate-fade-in sm:max-w-lg sm:rounded-3xl">
         <div className="mb-5 flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold tracking-tight">{title}</h2>
