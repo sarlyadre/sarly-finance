@@ -10,10 +10,10 @@ import {
   startOfMonth,
   isSameMonth,
   parseISO,
-  getDaysInMonth,
 } from "date-fns";
 import { money, fmtDay, todayISO } from "@/lib/format";
 import { malaysiaNow } from "@/lib/time";
+import { dueInMonth, isOverdue } from "@/lib/compute";
 import { BEHALF, BEHALF_OPTIONS } from "@/lib/constants";
 import type { Commitment, CommitmentPayment } from "@/lib/types";
 import { Card, Progress } from "@/components/ui";
@@ -63,14 +63,13 @@ export function MonthlyView({
         // Due date within the viewed month.
         let due: Date | null = null;
         if (c.frequency === "monthly" && c.due_day) {
-          const day = Math.min(c.due_day, getDaysInMonth(monthRef));
-          due = new Date(monthRef.getFullYear(), monthRef.getMonth(), day);
+          due = dueInMonth(monthRef, c.due_day);
         } else if (c.next_due) {
           const nd = parseISO(c.next_due);
           if (isSameMonth(nd, monthRef)) due = nd;
         }
         const payment = paidMap.get(c.id) ?? null;
-        const overdue = !payment && due != null && due < malaysiaNow();
+        const overdue = !payment && isOverdue(due);
         return { c, due, payment, overdue };
       })
       .sort((a, b) => {

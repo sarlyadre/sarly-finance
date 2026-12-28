@@ -3,11 +3,15 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { addMonths, addWeeks, addYears, parseISO, format } from "date-fns";
 import { money, fmtDay, todayISO } from "@/lib/format";
 import { BEHALF, BEHALF_OPTIONS } from "@/lib/constants";
-import { nextDueDate, daysUntil, currentPeriodLabel } from "@/lib/compute";
-import { malaysiaNow } from "@/lib/time";
+import {
+  nextDueDate,
+  firstDueISO,
+  dueAfterPayment,
+  daysUntil,
+  currentPeriodLabel,
+} from "@/lib/compute";
 import type { Commitment, CommitmentPayment, OnBehalfOf } from "@/lib/types";
 import { Card, BehalfBadge } from "@/components/ui";
 import { PageHead } from "./AccountsView";
@@ -101,7 +105,7 @@ export function CommitmentsView({
       amount: Number(draft.amount ?? 0),
       frequency: draft.frequency ?? "monthly",
       due_day: draft.due_day ? Number(draft.due_day) : null,
-      next_due: draft.next_due || nextDueISO(draft),
+      next_due: draft.next_due || firstDueISO(draft),
       autopay: !!draft.autopay,
       reimbursable: !!draft.reimbursable,
       notes: draft.notes ?? null,
@@ -131,14 +135,9 @@ export function CommitmentsView({
       status: "paid",
     });
     // advance next due
-    const base = nextDueDate(c) ?? malaysiaNow();
-    let next: Date | null = null;
-    if (c.frequency === "monthly") next = addMonths(base, 1);
-    else if (c.frequency === "weekly") next = addWeeks(base, 1);
-    else if (c.frequency === "yearly") next = addYears(base, 1);
     await supabase
       .from("commitments")
-      .update({ next_due: next ? format(next, "yyyy-MM-dd") : null })
+      .update({ next_due: dueAfterPayment(c) })
       .eq("id", c.id);
 
     // Auto-create a reimbursement claim if flagged
@@ -472,17 +471,6 @@ export function CommitmentsView({
       </Modal>
     </div>
   );
-}
-
-function nextDueISO(d: Draft): string | null {
-  if (d.frequency === "monthly" && d.due_day) {
-    const now = malaysiaNow();
-    const day = Math.min(Number(d.due_day), 28);
-    let date = new Date(now.getFullYear(), now.getMonth(), day);
-    if (date < now) date = addMonths(date, 1);
-    return format(date, "yyyy-MM-dd");
-  }
-  return d.next_due ?? null;
 }
 
 function Toggle({

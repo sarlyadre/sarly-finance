@@ -2,6 +2,7 @@ import Link from "next/link";
 import {
   getAccounts,
   getTransactions,
+  getMonthTransactions,
   getCommitments,
   getClaims,
   getDailyFlows,
@@ -11,7 +12,6 @@ import {
   spendingByCategory,
   upcomingCommitments,
   claimTotals,
-  nextDueDate,
 } from "@/lib/compute";
 import { money, moneySigned, fmtDay, fmtDate } from "@/lib/format";
 import { greeting, malaysiaNow } from "@/lib/time";
@@ -31,18 +31,18 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  const [accounts, txns, commitments, claims, daily] = await Promise.all([
+  const now = malaysiaNow();
+  const [accounts, recent, monthTxns, commitments, claims, daily] = await Promise.all([
     getAccounts(),
-    getTransactions(),
+    getTransactions(7),
+    getMonthTransactions(now),
     getCommitments(),
     getClaims(),
     getDailyFlows(),
   ]);
 
   const balance = totalBalance(accounts);
-  // This month's totals from the full daily history (the transaction list
-  // above is only the latest 500 rows).
-  const now = malaysiaNow();
+  // This month's totals from the full daily history.
   const monthKey = fmtDate(now, "yyyy-MM");
   const flows = Object.entries(daily).reduce(
     (s, [day, f]) =>
@@ -52,14 +52,13 @@ export default async function DashboardPage() {
     { income: 0, expense: 0, net: 0 }
   );
   flows.net = flows.income - flows.expense;
-  const cats = spendingByCategory(txns, now, accounts);
+  const cats = spendingByCategory(monthTxns, now, accounts);
   const upcoming = upcomingCommitments(commitments).slice(0, 5);
   const claimSum = claimTotals(claims);
   const savingsRate =
     flows.income > 0 ? (flows.net / flows.income) * 100 : 0;
 
   const acctName = new Map(accounts.map((a) => [a.id, a.name]));
-  const recent = txns.slice(0, 7);
 
   return (
     <div className="space-y-5">

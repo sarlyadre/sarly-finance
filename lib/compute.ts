@@ -1,9 +1,11 @@
 import {
-  addDays,
+  addMonths,
+  addWeeks,
+  addYears,
   parseISO,
   differenceInCalendarDays,
   format,
-  startOfMonth,
+  getDaysInMonth,
   isSameMonth,
 } from "date-fns";
 import type {
@@ -59,21 +61,53 @@ export function spendingByCategory(
   };
 }
 
+/** The due day in ref's month, or that month's last day when it is shorter. */
+export function dueInMonth(ref: Date, dueDay: number): Date {
+  const day = Math.min(dueDay, getDaysInMonth(ref));
+  return new Date(ref.getFullYear(), ref.getMonth(), day);
+}
+
 /** Compute the next due date for a commitment (falls back to due_day). */
 export function nextDueDate(c: Commitment): Date | null {
   if (c.next_due) return parseISO(c.next_due);
-  if (c.frequency === "monthly" && c.due_day) {
-    const now = malaysiaNow();
-    let d = new Date(now.getFullYear(), now.getMonth(), c.due_day);
-    if (d < startOfMonth(now)) d = addDays(d, 30);
-    return d;
-  }
+  if (c.frequency === "monthly" && c.due_day)
+    return dueInMonth(malaysiaNow(), c.due_day);
   return null;
 }
 
 export function daysUntil(date: Date | null): number | null {
   if (!date) return null;
   return differenceInCalendarDays(date, malaysiaNow());
+}
+
+/** Overdue starts the day after the due date, not on it. */
+export function isOverdue(due: Date | null): boolean {
+  const days = daysUntil(due);
+  return days !== null && days < 0;
+}
+
+/** First due date to store for a new commitment (yyyy-MM-dd). */
+export function firstDueISO(d: Partial<Commitment>): string | null {
+  if (d.frequency === "monthly" && d.due_day) {
+    const now = malaysiaNow();
+    const day = Number(d.due_day);
+    let due = dueInMonth(now, day);
+    if (isOverdue(due)) due = dueInMonth(addMonths(now, 1), day);
+    return format(due, "yyyy-MM-dd");
+  }
+  return d.next_due ?? null;
+}
+
+/** Due date to store once the current one is paid (yyyy-MM-dd). */
+export function dueAfterPayment(c: Commitment): string | null {
+  const base = nextDueDate(c) ?? malaysiaNow();
+  let next: Date | null = null;
+  if (c.frequency === "monthly")
+    // From due_day, not the last date: after 28 Feb a 31st bill is due 31 Mar.
+    next = dueInMonth(addMonths(base, 1), c.due_day || base.getDate());
+  else if (c.frequency === "weekly") next = addWeeks(base, 1);
+  else if (c.frequency === "yearly") next = addYears(base, 1);
+  return next ? format(next, "yyyy-MM-dd") : null;
 }
 
 export function upcomingCommitments(commitments: Commitment[]) {

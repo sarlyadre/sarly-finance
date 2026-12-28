@@ -14,6 +14,7 @@ import type {
 import { isOwnMove } from "@/lib/flows";
 import { buildSpaceData, type SpaceData } from "@/lib/space-data";
 import { todayISO } from "@/lib/format";
+import { monthTransactions } from "@/lib/month";
 
 export async function getAccounts(): Promise<Account[]> {
   const supabase = createClient();
@@ -33,6 +34,11 @@ export async function getTransactions(limit = 500): Promise<Transaction[]> {
     .order("created_at", { ascending: false })
     .limit(limit);
   return (data as Transaction[]) ?? [];
+}
+
+/** Every transaction in ref's month, however many there are. */
+export async function getMonthTransactions(ref: Date): Promise<Transaction[]> {
+  return monthTransactions(createClient(), ref);
 }
 
 export type DailyFlow = { income: number; expense: number };
