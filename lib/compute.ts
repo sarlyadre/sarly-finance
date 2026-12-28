@@ -17,6 +17,7 @@ import type {
   LoanPayment,
 } from "@/lib/types";
 import { isOwnMove } from "@/lib/flows";
+import { malaysiaNow } from "@/lib/time";
 
 /** An account's balance expressed in MYR (native balance × fx rate). */
 export function accountMYR(a: Account): number {
@@ -30,7 +31,7 @@ export function totalBalance(accounts: Account[]): number {
 /** Spending per category in one month, in MYR. */
 export function spendingByCategory(
   txns: Transaction[],
-  ref = new Date(),
+  ref = malaysiaNow(),
   accounts: Account[] = []
 ) {
   const acc = new Map(accounts.map((a) => [a.id, a]));
@@ -62,7 +63,7 @@ export function spendingByCategory(
 export function nextDueDate(c: Commitment): Date | null {
   if (c.next_due) return parseISO(c.next_due);
   if (c.frequency === "monthly" && c.due_day) {
-    const now = new Date();
+    const now = malaysiaNow();
     let d = new Date(now.getFullYear(), now.getMonth(), c.due_day);
     if (d < startOfMonth(now)) d = addDays(d, 30);
     return d;
@@ -72,7 +73,7 @@ export function nextDueDate(c: Commitment): Date | null {
 
 export function daysUntil(date: Date | null): number | null {
   if (!date) return null;
-  return differenceInCalendarDays(date, new Date());
+  return differenceInCalendarDays(date, malaysiaNow());
 }
 
 export function upcomingCommitments(commitments: Commitment[]) {
@@ -86,7 +87,7 @@ export function upcomingCommitments(commitments: Commitment[]) {
     .sort((a, b) => (a.due!.getTime() - b.due!.getTime()));
 }
 
-export function currentPeriodLabel(ref = new Date()): string {
+export function currentPeriodLabel(ref = malaysiaNow()): string {
   return format(ref, "MMM yyyy");
 }
 

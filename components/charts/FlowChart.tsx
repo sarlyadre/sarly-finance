@@ -22,6 +22,7 @@ import {
 } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { money } from "@/lib/format";
+import { malaysiaNow } from "@/lib/time";
 import type { DailyFlow } from "@/lib/data";
 
 type Mode = "week" | "month";
@@ -55,7 +56,7 @@ export function FlowChart({ daily }: { daily: Record<string, DailyFlow> }) {
   const [mode, setMode] = useState<Mode>("week");
   // How many weeks / 12-month windows back from now (0 = current).
   const [offset, setOffset] = useState(0);
-  const today = new Date();
+  const today = malaysiaNow();
 
   const { rows, range } = useMemo(() => {
     if (mode === "week") {

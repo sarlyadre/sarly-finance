@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { addMonths, addWeeks, addYears, format } from "date-fns";
+import { addMonths, addWeeks, addYears, format, parseISO } from "date-fns";
 import { money, moneyCompact, fmtDay, todayISO } from "@/lib/format";
 import {
   SERVICE_CATEGORIES,
@@ -16,6 +16,7 @@ import {
   periodUsage,
   servicesSummary,
   currentPeriodLabel,
+  daysUntil,
 } from "@/lib/compute";
 import type {
   Service,
@@ -336,13 +337,9 @@ export function ServicesView({
             const color = SERVICE_CATEGORY_COLORS[s.category];
             const mCost = monthlyCost(s);
             const u = s.is_metered ? periodUsage(s.id, usageLogs) : null;
-            const days =
-              s.renewal_date != null
-                ? Math.ceil(
-                    (new Date(s.renewal_date).getTime() - Date.now()) /
-                      86400000
-                  )
-                : null;
+            const days = daysUntil(
+              s.renewal_date ? parseISO(s.renewal_date) : null
+            );
             const dueSoon = days !== null && days >= 0 && days <= 7;
             const overdue = days !== null && days < 0;
             return (

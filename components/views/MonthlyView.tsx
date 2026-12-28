@@ -13,6 +13,7 @@ import {
   getDaysInMonth,
 } from "date-fns";
 import { money, fmtDay, todayISO } from "@/lib/format";
+import { malaysiaNow } from "@/lib/time";
 import { BEHALF, BEHALF_OPTIONS } from "@/lib/constants";
 import type { Commitment, CommitmentPayment } from "@/lib/types";
 import { Card, Progress } from "@/components/ui";
@@ -36,11 +37,11 @@ export function MonthlyView({
 }) {
   const router = useRouter();
   const supabase = createClient();
-  const [monthRef, setMonthRef] = useState(() => startOfMonth(new Date()));
+  const [monthRef, setMonthRef] = useState(() => startOfMonth(malaysiaNow()));
   const [busy, setBusy] = useState<string | null>(null);
 
   const periodLabel = format(monthRef, "MMM yyyy");
-  const isCurrentMonth = isSameMonth(monthRef, new Date());
+  const isCurrentMonth = isSameMonth(monthRef, malaysiaNow());
 
   // Payments recorded for the month being viewed.
   const paidMap = useMemo(() => {
@@ -69,7 +70,7 @@ export function MonthlyView({
           if (isSameMonth(nd, monthRef)) due = nd;
         }
         const payment = paidMap.get(c.id) ?? null;
-        const overdue = !payment && due != null && due.getTime() < Date.now();
+        const overdue = !payment && due != null && due < malaysiaNow();
         return { c, due, payment, overdue };
       })
       .sort((a, b) => {

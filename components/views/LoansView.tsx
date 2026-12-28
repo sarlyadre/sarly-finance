@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { addMonths, addWeeks, addYears, format } from "date-fns";
+import { addMonths, addWeeks, addYears, format, parseISO } from "date-fns";
 import { money, fmtDay, todayISO } from "@/lib/format";
 import { LOAN_PARTY, LOAN_PARTY_OPTIONS, LOAN_STATUS } from "@/lib/constants";
 import {
@@ -11,6 +11,7 @@ import {
   loanOutstanding,
   loanProgress,
   loansSummary,
+  daysUntil,
 } from "@/lib/compute";
 import type {
   Loan,
@@ -245,12 +246,7 @@ export function LoansView({
             const st = LOAN_STATUS[l.status];
             const color = partyColor(l);
             const borrowed = l.direction === "borrowed";
-            const days =
-              l.next_due != null
-                ? Math.ceil(
-                    (new Date(l.next_due).getTime() - Date.now()) / 86400000
-                  )
-                : null;
+            const days = daysUntil(l.next_due ? parseISO(l.next_due) : null);
             const overdue = days !== null && days < 0 && outstanding > 0;
             const dueSoon = days !== null && days >= 0 && days <= 7;
             return (

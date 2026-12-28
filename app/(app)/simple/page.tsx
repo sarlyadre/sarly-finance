@@ -14,6 +14,7 @@ import {
   nextDueDate,
 } from "@/lib/compute";
 import { money, moneySigned, fmtDay, fmtDate } from "@/lib/format";
+import { greeting, malaysiaNow } from "@/lib/time";
 import { CATEGORY_COLORS, BEHALF } from "@/lib/constants";
 import { Card, CardHeader, BehalfBadge, Progress, EmptyState } from "@/components/ui";
 import { FlowChart } from "@/components/charts/FlowChart";
@@ -41,7 +42,8 @@ export default async function DashboardPage() {
   const balance = totalBalance(accounts);
   // This month's totals from the full daily history (the transaction list
   // above is only the latest 500 rows).
-  const monthKey = fmtDate(new Date(), "yyyy-MM");
+  const now = malaysiaNow();
+  const monthKey = fmtDate(now, "yyyy-MM");
   const flows = Object.entries(daily).reduce(
     (s, [day, f]) =>
       day.startsWith(monthKey)
@@ -50,7 +52,7 @@ export default async function DashboardPage() {
     { income: 0, expense: 0, net: 0 }
   );
   flows.net = flows.income - flows.expense;
-  const cats = spendingByCategory(txns, new Date(), accounts);
+  const cats = spendingByCategory(txns, now, accounts);
   const upcoming = upcomingCommitments(commitments).slice(0, 5);
   const claimSum = claimTotals(claims);
   const savingsRate =
@@ -59,20 +61,12 @@ export default async function DashboardPage() {
   const acctName = new Map(accounts.map((a) => [a.id, a.name]));
   const recent = txns.slice(0, 7);
 
-  const now = new Date();
-  const greeting =
-    now.getHours() < 12
-      ? "Good morning"
-      : now.getHours() < 18
-      ? "Good afternoon"
-      : "Good evening";
-
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-            {greeting} 👋
+            {greeting()} 👋
           </h1>
           <p className="mt-0.5 text-sm text-ink-muted">
             Here's your household overview for {fmtDate(now, "MMMM yyyy")}.

@@ -1,4 +1,5 @@
 import { format, parseISO, isValid } from "date-fns";
+import { malaysiaNow } from "@/lib/time";
 
 // ---- Currency: Malaysian Ringgit (RM) ----
 const myr = new Intl.NumberFormat("en-MY", {
@@ -73,8 +74,9 @@ export function fmtDay(d: string | Date): string {
   return fmtDate(d, "dd MMM");
 }
 
+/** Today in Malaysia, whatever time zone the machine is in. */
 export function todayISO(): string {
-  return format(new Date(), "yyyy-MM-dd");
+  return format(malaysiaNow(), "yyyy-MM-dd");
 }
 
 export function ordinal(n: number): string {

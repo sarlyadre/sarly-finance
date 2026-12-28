@@ -14,6 +14,7 @@ import {
 import type { Account, Statement } from "@/lib/types";
 import { Card } from "@/components/ui";
 import { fmtDate } from "@/lib/format";
+import { malaysiaNow, malaysiaTime } from "@/lib/time";
 import { ChevronLeft, ChevronRight, Check, CircleDashed } from "lucide-react";
 
 // Account types you'd normally get a monthly statement for.
@@ -26,7 +27,7 @@ export function StatementChecklist({
   accounts: Account[];
   statements: Statement[];
 }) {
-  const [monthRef, setMonthRef] = useState(() => startOfMonth(new Date()));
+  const [monthRef, setMonthRef] = useState(() => startOfMonth(malaysiaNow()));
   const expected = accounts.filter((a) => STMT_TYPES.has(a.type));
   if (expected.length === 0) return null;
 
@@ -41,7 +42,7 @@ export function StatementChecklist({
       const pe = parseISO(s.period_end);
       if (isValid(ps) && isValid(pe)) return ps <= mEnd && pe >= mStart;
     }
-    const imp = parseISO(s.imported_at);
+    const imp = malaysiaTime(s.imported_at);
     return isValid(imp) && isSameMonth(imp, monthRef);
   };
 
@@ -117,7 +118,7 @@ export function StatementChecklist({
               <p className="truncate text-sm font-medium">{account.name}</p>
               <p className="truncate text-[11px] text-ink-muted">
                 {statement
-                  ? `Imported ${fmtDate(statement.imported_at, "dd MMM")}${
+                  ? `Imported ${fmtDate(malaysiaTime(statement.imported_at), "dd MMM")}${
                       statement.txn_count ? ` · ${statement.txn_count} txns` : ""
                     }`
                   : "Not uploaded yet"}

@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase/client";
 import { addMonths, addWeeks, addYears, parseISO, format } from "date-fns";
 import { money, fmtDay, todayISO } from "@/lib/format";
 import { BEHALF, BEHALF_OPTIONS } from "@/lib/constants";
-import { nextDueDate, daysUntil } from "@/lib/compute";
+import { nextDueDate, daysUntil, currentPeriodLabel } from "@/lib/compute";
+import { malaysiaNow } from "@/lib/time";
 import type { Commitment, CommitmentPayment, OnBehalfOf } from "@/lib/types";
 import { Card, BehalfBadge } from "@/components/ui";
 import { PageHead } from "./AccountsView";
@@ -56,7 +57,7 @@ export function CommitmentsView({
 
   const paidThisMonth = new Set(
     payments
-      .filter((p) => p.period_label === format(new Date(), "MMM yyyy"))
+      .filter((p) => p.period_label === currentPeriodLabel())
       .map((p) => p.commitment_id)
   );
 
@@ -120,7 +121,7 @@ export function CommitmentsView({
 
   async function markPaid(c: Commitment) {
     setBusy(c.id);
-    const period = format(new Date(), "MMM yyyy");
+    const period = currentPeriodLabel();
     await supabase.from("commitment_payments").insert({
       commitment_id: c.id,
       owner_id: userId,
@@ -130,7 +131,7 @@ export function CommitmentsView({
       status: "paid",
     });
     // advance next due
-    const base = nextDueDate(c) ?? new Date();
+    const base = nextDueDate(c) ?? malaysiaNow();
     let next: Date | null = null;
     if (c.frequency === "monthly") next = addMonths(base, 1);
     else if (c.frequency === "weekly") next = addWeeks(base, 1);
@@ -475,7 +476,7 @@ export function CommitmentsView({
 
 function nextDueISO(d: Draft): string | null {
   if (d.frequency === "monthly" && d.due_day) {
-    const now = new Date();
+    const now = malaysiaNow();
     const day = Math.min(Number(d.due_day), 28);
     let date = new Date(now.getFullYear(), now.getMonth(), day);
     if (date < now) date = addMonths(date, 1);

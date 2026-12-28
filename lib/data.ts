@@ -13,6 +13,7 @@ import type {
 } from "@/lib/types";
 import { isOwnMove } from "@/lib/flows";
 import { buildSpaceData, type SpaceData } from "@/lib/space-data";
+import { todayISO } from "@/lib/format";
 
 export async function getAccounts(): Promise<Account[]> {
   const supabase = createClient();
@@ -105,10 +106,9 @@ export async function getSpaceData(): Promise<SpaceData> {
     supabase.from("claims").select("title, amount, status, claim_date"),
   ]);
   for (const r of [accounts, loans, claims]) if (r.error) throw r.error;
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur" }).format(new Date());
   return buildSpaceData(
     { rows, accounts: accounts.data!, loans: loans.data!, claims: claims.data! },
-    today
+    todayISO()
   );
 }
 

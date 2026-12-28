@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { money, fmtDay, fmtDate } from "@/lib/format";
+import { malaysiaTime } from "@/lib/time";
 import {
   CATEGORIES,
   ACCOUNT_TYPES,
@@ -998,7 +999,7 @@ export function StatementsView({
                           )}`
                         : ""}
                       {" · "}
-                      {fmtDate(s.imported_at)}
+                      {fmtDate(malaysiaTime(s.imported_at))}
                     </p>
                   </div>
                 </div>
