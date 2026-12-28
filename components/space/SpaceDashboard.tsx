@@ -40,6 +40,7 @@ export function SpaceDashboard({ data }: { data: SpaceData }) {
         if (gone || !host.current) return;
         stop = startSpace(data, host.current, {
           fail,
+          flat: () => router.push("/simple"),
           menu: [
             ...PAGES.map((p) => ({ ...p, go: () => router.push(p.href) })),
             { label: "Sign out", note: "On this device", go: () => out.current?.submit() },

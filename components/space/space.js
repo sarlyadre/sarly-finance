@@ -8,9 +8,10 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
 /**
  * Draws the whole dashboard into `host` and returns a function that removes it.
- * `menu` is the list of pages; `fail` is called if 3D cannot run here.
+ * `menu` is the list of pages; `flat` opens the simple view; `fail` is called
+ * if 3D cannot run here.
  */
-export function startSpace(data, host, { menu, fail }) {
+export function startSpace(data, host, { menu, flat, fail }) {
   const D = structuredClone(data),
     $ = (s) => host.querySelector(s);
   host.innerHTML = `<canvas id="gl" role="img" aria-label="Your money as holograms floating in space. Each glowing bar is one payment, grouped by category and day." style="position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab"></canvas><div class="sr-only"><button id="play" type="button">Play</button><input id="slider" type="range" min="0" step="1" aria-label="Month"><p id="live" aria-live="polite"></p><i id="safe" style="padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 0"></i></div>`;
@@ -1963,6 +1964,9 @@ export function startSpace(data, host, { menu, fail }) {
       if (h?.k === "menu") {
         L = ["Menu", "All your pages", ""];
         at.copy(nav.position);
+      } else if (h?.k === "flat") {
+        L = ["Simple view", "Switch to the flat dashboard", ""];
+        at.copy(swap.position);
       } else if (h?.k === "met") {
         L = h.L;
         at.copy(h.at);
@@ -2694,12 +2698,16 @@ export function startSpace(data, host, { menu, fail }) {
       place(P);
     }
 
-    /* ---------- menu: a small puck that stays in the corner, and a card for every page ---------- */
+    /* ---------- two small pucks that stay in the corner (menu, simple view), and a card for every page ---------- */
     const NAV = 24,
       nav = new THREE.Group(),
-      navAt = { x: 0, y: 0 };
+      swap = new THREE.Group(),
+      corner = [
+        { g: nav, k: "menu", x: 0, y: 0 },
+        { g: swap, k: "flat", x: 0, y: 0 },
+      ];
     {
-      const flat = (m, o) => {
+      const onTop = (m, o) => {
         Object.assign(m.material, {
           transparent: true,
           depthTest: false,
@@ -2708,46 +2716,63 @@ export function startSpace(data, host, { menu, fail }) {
         m.renderOrder = o;
         return m;
       };
-      const b = puck(1, 0.34, 0.8);
-      b.removeFromParent();
-      b.position.set(0, 0, 0);
-      b.rotation.x = Math.PI / 2;
-      nav.add(flat(b, 24));
-      for (const y of [-0.3, 0, 0.3]) {
-        const m = flat(
-          new THREE.Mesh(
-            new THREE.PlaneGeometry(0.86, 0.13),
-            new THREE.MeshBasicMaterial({ color: "#fff", toneMapped: false }),
-          ),
-          25,
-        );
-        m.position.set(0, y, 0.2);
-        nav.add(m);
-      }
-      nav.visible = false;
-      scene.add(nav);
+      /* `marks` draws the icon: x, y, width, height of each white bar */
+      const make = (g, hue, marks) => {
+        const b = puck(1, 0.34, hue);
+        b.removeFromParent();
+        b.position.set(0, 0, 0);
+        b.rotation.x = Math.PI / 2;
+        g.add(onTop(b, 24));
+        for (const [x, y, w, h] of marks) {
+          const m = onTop(
+            new THREE.Mesh(
+              new THREE.PlaneGeometry(w, h),
+              new THREE.MeshBasicMaterial({ color: "#fff", toneMapped: false }),
+            ),
+            25,
+          );
+          m.position.set(x, y, 0.2);
+          g.add(m);
+        }
+        g.visible = false;
+        scene.add(g);
+      };
+      make(nav, 0.8, [-0.3, 0, 0.3].map((y) => [0, y, 0.86, 0.13]));
+      make(swap, 0.55, [
+        [-0.23, 0.23, 0.36, 0.36],
+        [0.23, 0.23, 0.36, 0.36],
+        [-0.23, -0.23, 0.36, 0.36],
+        [0.23, -0.23, 0.36, 0.36],
+      ]);
     }
     function holdNav(t) {
-      nav.visible = !intro && !brk && !det;
+      nav.visible = swap.visible = !intro && !brk && !det;
       if (!nav.visible) return;
       const q = getComputedStyle($("#safe")),
         d = 12,
         u = (2 * TAN * d) / innerHeight;
-      navAt.x = innerWidth - NAV - 14 - (parseFloat(q.paddingRight) || 0);
-      navAt.y = NAV + 14 + (parseFloat(q.paddingTop) || 0);
       cam.updateMatrixWorld();
       cam.matrixWorld.extractBasis(rgt, upv, fwd);
-      nav.position
-        .copy(cam.position)
-        .addScaledVector(fwd, -d)
-        .addScaledVector(rgt, (navAt.x - innerWidth / 2) * u)
-        .addScaledVector(upv, (innerHeight / 2 - navAt.y) * u);
-      nav.quaternion.copy(cam.quaternion);
-      nav.scale.setScalar(NAV * u * (hov?.k === "menu" ? 1.12 : 1));
-      if (!calm) {
-        nav.rotateX(Math.sin(t * 0.9) * 0.16);
-        nav.rotateY(Math.cos(t * 0.7) * 0.22);
-      }
+      corner.forEach((c, i) => {
+        c.x =
+          innerWidth -
+          NAV -
+          14 -
+          i * (NAV * 2 + 14) -
+          (parseFloat(q.paddingRight) || 0);
+        c.y = NAV + 14 + (parseFloat(q.paddingTop) || 0);
+        c.g.position
+          .copy(cam.position)
+          .addScaledVector(fwd, -d)
+          .addScaledVector(rgt, (c.x - innerWidth / 2) * u)
+          .addScaledVector(upv, (innerHeight / 2 - c.y) * u);
+        c.g.quaternion.copy(cam.quaternion);
+        c.g.scale.setScalar(NAV * u * (hov?.k === c.k ? 1.12 : 1));
+        if (!calm) {
+          c.g.rotateX(Math.sin(t * 0.9 + i) * 0.16);
+          c.g.rotateY(Math.cos(t * 0.7 + i) * 0.22);
+        }
+      });
     }
     function openMenu() {
       closeDet();
@@ -3782,11 +3807,10 @@ export function startSpace(data, host, { menu, fail }) {
     const inR = (x, y, r) =>
       r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
     function hit(e) {
-      if (
+      const c =
         nav.visible &&
-        Math.hypot(e.clientX - navAt.x, e.clientY - navAt.y) < NAV + 5
-      )
-        return { k: "menu" };
+        corner.find((c) => Math.hypot(e.clientX - c.x, e.clientY - c.y) < NAV + 5);
+      if (c) return { k: c.k };
       aim(e);
       let best = null,
         bd = 1e9;
@@ -4037,6 +4061,10 @@ export function startSpace(data, host, { menu, fail }) {
       if (k === "part") return h.i.go();
       if (!h && det) return closeDet();
       if (k === "menu") return openMenu();
+      if (k === "flat") {
+        banner("Opening Simple view", "The flat dashboard", "", 6);
+        return flat();
+      }
       if (k === "new") return strike();
       if (k === "snd") return setMute(!mute);
       if (k === "lev") return lever(h.c, h.v);

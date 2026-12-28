@@ -207,6 +207,15 @@ export function AppShell({
           </div>
 
           <div className="ml-auto flex items-center gap-2">
+            <Link
+              href="/"
+              prefetch={false}
+              title="Switch to the 3D dashboard"
+              className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-3.5 text-sm font-medium text-white shadow-card transition hover:opacity-90"
+            >
+              <Orbit className="h-4 w-4" />
+              3D view
+            </Link>
             <button className="flex h-9 w-9 items-center justify-center rounded-full bg-card text-ink-muted shadow-card hover:text-ink">
               <Bell className="h-[18px] w-[18px]" />
             </button>

@@ -5,6 +5,7 @@ export function startSpace(
   host: HTMLElement,
   opts: {
     menu: { label: string; note: string; go: () => void }[];
+    flat: () => void;
     fail: (e: unknown) => void;
   }
 ): () => void;
