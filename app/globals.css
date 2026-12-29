@@ -15,6 +15,29 @@ body {
   color: theme("colors.ink.DEFAULT");
 }
 
+/* Home screen app on iPhone: the page runs under the clock and the home bar.
+   The clock is always white there, so light pages get a dark strip behind it.
+   The insets are 0 on screens with nothing to avoid. */
+.app-body {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0
+    env(safe-area-inset-left);
+}
+.app-body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top);
+  background: #03040b;
+  z-index: 60;
+}
+.app-tall {
+  min-height: calc(100vh - env(safe-area-inset-top));
+}
+.app-side {
+  top: env(safe-area-inset-top);
+  height: calc(100vh - env(safe-area-inset-top));
+}
+
 @layer components {
   .card {
     @apply rounded-2xl bg-card shadow-card border border-line transition-all duration-200;

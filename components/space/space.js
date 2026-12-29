@@ -14,7 +14,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 export function startSpace(data, host, { menu, flat, fail }) {
   const D = structuredClone(data),
     $ = (s) => host.querySelector(s);
-  host.innerHTML = `<canvas id="gl" role="img" aria-label="Your money as holograms floating in space. Each glowing bar is one payment, grouped by category and day." style="position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab"></canvas><div class="sr-only"><button id="play" type="button">Play</button><input id="slider" type="range" min="0" step="1" aria-label="Month"><p id="live" aria-live="polite"></p><i id="safe" style="padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 0"></i></div>`;
+  host.innerHTML = `<canvas id="gl" role="img" aria-label="Your money as holograms floating in space. Each glowing bar is one payment, grouped by category and day." style="position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab"></canvas><div class="sr-only"><button id="play" type="button">Play</button><input id="slider" type="range" min="0" step="1" aria-label="Month"><p id="live" aria-live="polite"></p><i id="safe" style="padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0"></i></div>`;
   /* everything that must stop when the page is left */
   const off_ = new AbortController(),
     signal = off_.signal;
@@ -3227,13 +3227,14 @@ export function startSpace(data, host, { menu, flat, fail }) {
         ban.material.opacity = Math.min(1, Math.max(0, banT * 2.2));
         if (banT <= 0) ban.visible = false;
         const d = cam.position.distanceTo(ctl.target) * 0.55,
-          w = Math.min(2 * TAN * d * cam.aspect * 0.86, 2 * TAN * d * 0.62);
+          w = Math.min(2 * TAN * d * cam.aspect * 0.86, 2 * TAN * d * 0.62),
+          low = parseFloat(getComputedStyle($("#safe")).paddingTop) || 0;
         cam.updateMatrixWorld();
         cam.matrixWorld.extractBasis(rgt, upv, fwd);
         ban.position
           .copy(cam.position)
           .addScaledVector(fwd, -d)
-          .addScaledVector(upv, 2 * TAN * d * 0.36);
+          .addScaledVector(upv, 2 * TAN * d * (0.36 - low / innerHeight));
         ban.scale.set(w, (w * 4.4) / 26, 1);
       }
       if (!mets.length) return;
@@ -3377,11 +3378,19 @@ export function startSpace(data, host, { menu, flat, fail }) {
       const a = innerWidth / innerHeight,
         T = tall(),
         t = T ? new V3(0, 12.2, 0) : new V3(0, 2.1, 0),
-        d = T
-          ? Math.max(14 / (TAN * a), 25 / TAN) + 4
-          : Math.max(23 / (TAN * a), 18.2 / TAN) + 10,
+        /* as an iPhone app the clock and home bar take part of the height:
+           stand further back and look a little higher to stay clear of them */
+        q = getComputedStyle($("#safe")),
+        top = T ? parseFloat(q.paddingTop) || 0 : 0,
+        end = T ? parseFloat(q.paddingBottom) || 0 : 0,
+        d =
+          (T
+            ? Math.max(14 / (TAN * a), 25 / TAN) + 4
+            : Math.max(23 / (TAN * a), 18.2 / TAN) + 10) *
+          (innerHeight / (innerHeight - top - end)),
         az = T ? 0.1 : 0.17,
         el = T ? 0.3 : 0.4;
+      t.y += (top * 0.6 * 2 * TAN * d) / innerHeight;
       return [
         new V3(
           t.x + d * Math.sin(az) * Math.cos(el),

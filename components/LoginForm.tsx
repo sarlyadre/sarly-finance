@@ -34,7 +34,7 @@ export function LoginForm() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
+    <div className="app-tall flex items-center justify-center bg-canvas px-4 pb-[env(safe-area-inset-bottom)]">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center text-center">
           <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-400 text-ink shadow-soft">

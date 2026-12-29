@@ -55,7 +55,7 @@ export function SpaceDashboard({ data }: { data: SpaceData }) {
   }, [data, router]);
 
   return (
-    <main className="fixed inset-0 overflow-hidden bg-[#03040b]">
+    <main className="fixed inset-0 z-[70] overflow-hidden bg-[#03040b]">
       <h1 className="sr-only">Your money in 3D</h1>
       <nav aria-label="Pages">
         {PAGES.map((p) => (

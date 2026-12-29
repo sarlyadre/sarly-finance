@@ -145,9 +145,9 @@ export function AppShell({
   const name = profile?.full_name || profile?.email || "Member";
 
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-[1400px]">
+    <div className="app-tall mx-auto flex w-full max-w-[1400px]">
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-card px-4 py-6 lg:flex">
+      <aside className="app-side sticky hidden w-60 shrink-0 flex-col border-r border-line bg-card px-4 py-6 lg:flex">
         <Brand />
         <div className="mt-8 flex-1">
           <NavLinks />
@@ -166,7 +166,7 @@ export function AppShell({
             className="absolute inset-0 bg-ink/30 backdrop-blur-sm"
             onClick={() => setDrawer(false)}
           />
-          <aside className="absolute left-0 top-0 flex h-full w-64 flex-col bg-card px-4 py-6 shadow-pop">
+          <aside className="absolute left-0 top-0 flex h-full w-[calc(16rem+env(safe-area-inset-left))] flex-col overflow-y-auto bg-card pb-[calc(1.5rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] pr-4 pt-[calc(1.5rem+env(safe-area-inset-top))] shadow-pop">
             <div className="flex items-center justify-between">
               <Brand />
               <button
@@ -190,7 +190,7 @@ export function AppShell({
 
       {/* Main */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-canvas/80 px-4 py-3 backdrop-blur-md sm:px-6">
+        <header className="sticky top-[env(safe-area-inset-top)] z-30 flex items-center gap-3 border-b border-line bg-canvas/80 px-4 py-3 backdrop-blur-md sm:px-6">
           <button
             onClick={() => setDrawer(true)}
             className="flex h-9 w-9 items-center justify-center rounded-xl bg-card text-ink-muted shadow-card lg:hidden"
@@ -233,7 +233,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main key={pathname} className="page-in flex-1 px-4 py-5 sm:px-6 sm:py-6">
+        <main key={pathname} className="page-in flex-1 px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-5 sm:px-6 sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pt-6">
           {children}
         </main>
       </div>
