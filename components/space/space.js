@@ -3351,6 +3351,7 @@ export function startSpace(data, host, { menu, flat, fail }) {
     }
     ctl.addEventListener("start", () => {
       fly = null;
+      atHome = false;
     });
     cleanup = () => {
       stop();
@@ -3374,40 +3375,112 @@ export function startSpace(data, host, { menu, flat, fail }) {
       }
       fly = { p0: cam.position.clone(), t0: ctl.target.clone(), p, t, k: 0 };
     };
+    /* the part of the screen the clock and home bar leave free */
+    const insets = () => {
+      const q = getComputedStyle($("#safe"));
+      return [parseFloat(q.paddingTop) || 0, parseFloat(q.paddingBottom) || 0];
+    };
+    /* phones look straight on, so both edges line up with the screen */
+    const AZ = () => (tall() ? 0 : 0.17),
+      EL = () => (tall() ? 0.3 : 0.4);
+    let fit = null;
+    const sizeKey = () => [innerWidth, innerHeight, ...insets()].join();
     function homeAt() {
-      const a = innerWidth / innerHeight,
-        T = tall(),
-        t = T ? new V3(0, 12.2, 0) : new V3(0, 2.1, 0),
-        /* as an iPhone app the clock and home bar take part of the height:
-           stand further back and look a little higher to stay clear of them */
-        q = getComputedStyle($("#safe")),
-        top = T ? parseFloat(q.paddingTop) || 0 : 0,
-        end = T ? parseFloat(q.paddingBottom) || 0 : 0,
-        d =
-          (T
-            ? Math.max(14 / (TAN * a), 25 / TAN) + 4
-            : Math.max(23 / (TAN * a), 18.2 / TAN) + 10) *
-          (innerHeight / (innerHeight - top - end)),
-        az = T ? 0.1 : 0.17,
-        el = T ? 0.3 : 0.4;
-      t.y += (top * 0.6 * 2 * TAN * d) / innerHeight;
-      return [
-        new V3(
+      const key = sizeKey();
+      if (fit?.key !== key) {
+        fit = tall() ? fitTall(...insets()) : fitWide();
+        fit.key = key;
+      }
+      return [fit.p.clone(), fit.t.clone()];
+    }
+    function seat(t, d) {
+      const az = AZ(),
+        el = EL();
+      return {
+        t,
+        p: new V3(
           t.x + d * Math.sin(az) * Math.cos(el),
           t.y + d * Math.sin(el),
           t.z + d * Math.cos(az) * Math.cos(el),
         ),
-        t,
-      ];
+      };
+    }
+    function fitWide() {
+      const a = innerWidth / innerHeight;
+      return seat(
+        new V3(0, 2.1, 0),
+        Math.max(23 / (TAN * a), 18.2 / TAN) + 10,
+      );
+    }
+    /* upright phones: measure every panel and fill the free part of the screen,
+       below the two round buttons and above the home bar */
+    function fitTall(top, end) {
+      scene.updateMatrixWorld(true);
+      const pts = [];
+      for (const m of [...holder.map((h) => h.s.m), pSum.s.m, deck.m]) {
+        m.geometry.computeBoundingBox();
+        const { min, max } = m.geometry.boundingBox;
+        for (const x of [min.x, max.x])
+          for (const y of [min.y, max.y])
+            for (const z of [min.z, max.z])
+              pts.push(m.localToWorld(new V3(x, y, z)));
+      }
+      const w = innerWidth,
+        h = innerHeight,
+        x0 = 9,
+        x1 = w - 9,
+        y0 = top + NAV * 2 + 24,
+        y1 = h - Math.max(end, 10) - 4,
+        el = EL(),
+        up = new V3(0, Math.cos(el), -Math.sin(el)),
+        out = new V3(0, Math.sin(el), Math.cos(el)),
+        q = new V3(),
+        t = new V3(0, 12, 0);
+      let d = 90;
+      for (let i = 0; i < 40; i++) {
+        let l = 1e9,
+          r = -1e9,
+          a = 1e9,
+          b = -1e9;
+        for (const v of pts) {
+          q.copy(v).sub(t);
+          const k = h / 2 / TAN / Math.max(1, d - q.dot(out)),
+            x = w / 2 + q.x * k,
+            y = h / 2 - q.dot(up) * k;
+          l = Math.min(l, x);
+          r = Math.max(r, x);
+          a = Math.min(a, y);
+          b = Math.max(b, y);
+        }
+        const u = (2 * TAN * d) / h;
+        t.x += ((l + r - x0 - x1) / 2) * u;
+        t.addScaledVector(up, (-(a + b - y0 - y1) / 2) * u);
+        d *= Math.max((r - l) / (x1 - x0), (b - a) / (y1 - y0));
+      }
+      return seat(t, Math.min(ctl.maxDistance, d));
+    }
+    /* true until the view is moved by hand, so a late change of screen size
+       (iPhone apps settle theirs just after opening) can aim it again */
+    let atHome = true;
+    function toHome() {
+      const [p, t] = homeAt();
+      fly = null;
+      cam.position.copy(p);
+      ctl.target.copy(t);
+      ctl.update();
     }
     function home() {
       near = null;
+      atHome = true;
+      glide = 0;
       flyTo(...homeAt());
       touched = performance.now() - 2500;
     }
     function focus(o) {
       if (near === o) return home();
       near = o;
+      atHome = false;
+      glide = 0;
       const a = innerWidth / innerHeight,
         c = new V3(),
         n = new V3();
@@ -3504,7 +3577,7 @@ export function startSpace(data, host, { menu, flat, fail }) {
     }
     let lastW = innerWidth,
       lastH = innerHeight;
-    listen(window, "resize", () => {
+    const resized = () => {
       const bar =
         innerWidth === lastW && Math.abs(innerHeight - lastH) < lastH * 0.28;
       lastW = innerWidth;
@@ -3512,6 +3585,7 @@ export function startSpace(data, host, { menu, flat, fail }) {
       if (bar) {
         size();
         arrange();
+        if (atHome && !intro) toHome();
         return;
       }
       if (intro) endIntro();
@@ -3519,14 +3593,24 @@ export function startSpace(data, host, { menu, flat, fail }) {
       size();
       arrange();
       near = null;
-      fly = null;
-      const [p, t] = homeAt();
-      cam.position.copy(p);
-      ctl.target.copy(t);
-      ctl.update();
+      atHome = true;
+      glide = 0;
+      toHome();
       if (brk) closeBrk();
       if (det) place(pDet);
-    });
+    };
+    listen(window, "resize", resized);
+    /* an iPhone app can change size, or learn about the notch, without saying so */
+    let seen = "",
+      beat = 0;
+    function settle() {
+      if (beat++ % 10) return;
+      const key = sizeKey();
+      if (key === seen) return;
+      seen = key;
+      if (innerWidth !== lastW || innerHeight !== lastH) resized();
+      else if (atHome && !intro) toHome();
+    }
 
     /* ---------- opening: swirling bits lock together into the interface ---------- */
     const SNAP = 3.7;
@@ -3745,8 +3829,8 @@ export function startSpace(data, host, { menu, flat, fail }) {
         d = p.distanceTo(t),
         az = -1.15 + I.a * 0.05,
         el = 0.95,
-        h = tall() ? 0.1 : 0.17,
-        eh = tall() ? 0.3 : 0.4,
+        h = AZ(),
+        eh = EL(),
         A = az + (h - az) * e,
         E = el + (eh - el) * e,
         dd = d * (0.82 + 0.18 * e);
@@ -4121,6 +4205,7 @@ export function startSpace(data, host, { menu, flat, fail }) {
     }
     const loosen = () => {
       if (near) near = null;
+      atHome = false;
       touched = performance.now();
     };
     listen(window, "pointerup", (e) => {
@@ -4164,17 +4249,11 @@ export function startSpace(data, host, { menu, flat, fail }) {
       ld.t = n;
       dirty = true;
     };
-    /* touch: 1 finger selects, 2 pinch to zoom or swipe to scroll and turn, 3 pan */
+    /* touch: 1 finger selects, 2 pinch to zoom, swipe up or down to scroll
+       (over the transactions it scrolls those) or sideways to turn, 3 pan */
     const off = new V3(),
       axis = new V3(),
       UP = new V3(0, 1, 0);
-    const zoomBy = (f) => {
-      off.copy(cam.position).sub(ctl.target);
-      off.setLength(
-        Math.min(ctl.maxDistance, Math.max(ctl.minDistance, off.length() * f)),
-      );
-      cam.position.copy(ctl.target).add(off);
-    };
     const turnBy = (a) => {
       off.copy(cam.position).sub(ctl.target).applyAxisAngle(UP, a);
       cam.position.copy(ctl.target).add(off);
@@ -4188,6 +4267,32 @@ export function startSpace(data, host, { menu, flat, fail }) {
         .add(axis);
       cam.position.add(off);
       ctl.target.add(off);
+    };
+    /* scroll the whole view, keeping some of it on screen; false at the end */
+    let glide = 0,
+      flung = 0;
+    const edge = (p, y) => {
+      const m = p.s.m;
+      m.geometry.computeBoundingBox();
+      m.localToWorld(off.set(0, m.geometry.boundingBox[y].y, 0)).sub(cam.position);
+      const far = off.dot(cam.getWorldDirection(axis));
+      return far < 1
+        ? null
+        : innerHeight / 2 -
+            (off.dot(axis.setFromMatrixColumn(cam.matrixWorld, 1)) / far) *
+              (innerHeight / 2 / TAN);
+    };
+    const scrollBy = (dy) => {
+      cam.updateMatrixWorld();
+      const end = dy > 0 ? edge(pBal, "max") : edge(pSum, "min");
+      let y = dy;
+      if (end !== null)
+        y =
+          dy > 0
+            ? Math.min(dy, Math.max(0, innerHeight * 0.45 - end))
+            : Math.max(dy, Math.min(0, innerHeight * 0.45 - end));
+      panBy(0, y);
+      return y === dy;
     };
     /* pinch: whatever is under the fingers stays under them */
     const anchor = (x, y) => {
@@ -4309,6 +4414,8 @@ export function startSpace(data, host, { menu, flat, fail }) {
         g2 = null;
         moved = false;
         fly = null;
+        glide = 0;
+        regrip();
         if (touches.size === 1) {
           t0 = [e.clientX, e.clientY];
           const h = hit(e);
@@ -4339,6 +4446,8 @@ export function startSpace(data, host, { menu, flat, fail }) {
         q.y = e.clientY;
         if (most > 1) {
           moved = true;
+          trail.push([e.timeStamp, pose().y]);
+          if (trail.length > 24) trail.shift();
           return;
         }
         if (drag) return trackTo(e);
@@ -4370,6 +4479,24 @@ export function startSpace(data, host, { menu, flat, fail }) {
       }),
       true,
     );
+    /* how fast the fingers were going when they let go, from their own
+       reports, so a slowly drawn screen does not lose a flick */
+    const trail = [];
+    function speed(at) {
+      const b = trail.at(-1),
+        a = b && ([...trail].reverse().find((q) => b[0] - q[0] > 40) ?? trail[0]);
+      return a && at - b[0] < 100 && b[0] - a[0] > 8 && b[0] - a[0] < 250
+        ? ((b[1] - a[1]) / (b[0] - a[0])) * 1000
+        : 0;
+    }
+    /* measure each finger's travel from here */
+    function regrip() {
+      trail.length = 0;
+      for (const q of touches.values()) {
+        q.x0 = q.x;
+        q.y0 = q.y;
+      }
+    }
     /* run once a frame, when every finger has reported where it is */
     function gesture() {
       if (!moved || touches.size < 2 || touches.size < most) return;
@@ -4386,40 +4513,75 @@ export function startSpace(data, host, { menu, flat, fail }) {
         loosen();
         return;
       }
-      g2 ??= { s: ref.s, x: ref.x, y: ref.y, m: null };
-      const ds = Math.abs(n.s - g2.s) * 2,
-        dc = Math.hypot(n.x - g2.x, n.y - g2.y);
-      if (!g2.m && Math.max(ds, dc) < 8) return;
-      if (g2.m !== "pinch" && (g2.m ? ds > 36 : true) && ds > dc * 0.8) {
-        g2.m = "pinch";
-        g2.A = anchor(n.x, n.y);
-        ref = n;
-        return;
-      }
-      if (!g2.m) {
-        g2.m = "swipe";
-        ref = n;
-        return;
+      g2 ??= { m: null };
+      if (!g2.m || g2.alone) {
+        /* fingers never start together: wait until both have moved, or one has
+           clearly moved alone. The same way is a swipe, anything else a pinch */
+        const [a, b] = [...touches.values()].map((q) => [
+            q.x - q.x0,
+            q.y - q.y0,
+          ]),
+          la = Math.hypot(...a),
+          lb = Math.hypot(...b),
+          least = Math.min(la, lb),
+          far = Math.max(la, lb),
+          same = a[0] * b[0] + a[1] * b[1] > 0.5 * la * lb;
+        if (!g2.m && (least < 5 ? far < 30 : far < 10)) return;
+        if (least >= 5 && same && (!g2.alone || least > far * 0.4)) {
+          const side = Math.abs(a[0] + b[0]) > Math.abs(a[1] + b[1]),
+            list = () => {
+              aim({ clientX: n.x, clientY: n.y });
+              return ray.intersectObject(pList.s.m, false).length > 0;
+            };
+          g2.alone = false;
+          g2.m = side
+            ? "turn"
+            : !popUp() && maxScr() > 0 && list()
+              ? "list"
+              : "scroll";
+        } else if (!g2.m) {
+          g2.m = "pinch";
+          g2.alone = least < 5;
+          g2.A = anchor(ref.x, ref.y);
+        } else if (least >= 5 && !same) g2.alone = false;
+        vel = 0;
       }
       if (g2.m === "pinch")
         pinch(Math.max(4, ref.s) / Math.max(4, n.s), n.x, n.y, dx, dy, g2.A);
-      else {
-        zoomBy(Math.exp(dy * 0.0045));
-        turnBy(-dx * 0.005);
-      }
+      else if (popUp()) {
+        if (oz.k > 1.02) {
+          oz.x += dx;
+          oz.y += dy;
+        }
+      } else if (g2.m === "turn") turnBy(-dx * 0.005);
+      else if (g2.m === "list") {
+        scr -= dy / ppu(pList);
+        dirty = true;
+      } else scrollBy(dy);
       ref = n;
-      loosen();
+      if (g2.m === "list") touched = performance.now();
+      else loosen();
     }
     const lift = touch((e) => {
       gesture();
       if (!touches.delete(e.pointerId)) return;
+      if (e.type === "pointerup" && !popUp()) {
+        if (g2?.m === "list") vel = -speed(e.timeStamp) / ppu(pList);
+        else if (g2?.m === "scroll") {
+          glide = Math.max(-3000, Math.min(3000, speed(e.timeStamp)));
+          flung = e.timeStamp;
+        }
+      }
       if (touches.size) {
         if (touches.size > 1) most = touches.size;
+        regrip();
         ref = pose();
         g2 = null;
         moved = false;
         return;
       }
+      /* the other finger stayed down: that was no flick */
+      if (e.type !== "pointerup" || e.timeStamp - flung > 150) glide = 0;
       if (ld) {
         if (performance.now() - ld.t > 90) vel = 0;
         ld = null;
@@ -4687,6 +4849,12 @@ export function startSpace(data, host, { menu, flat, fail }) {
         if (h !== sumH) drawSum(h);
       }
       gesture();
+      if (Math.abs(glide) > 12 && !touches.size) {
+        if (!scrollBy(glide * dt)) glide = 0;
+        glide *= Math.exp(-dt * 3.6);
+        touched = now;
+      }
+      settle();
       ctl.update();
       {
         const T = ctl.target,
